@@ -6,9 +6,30 @@ describe('shop config', () => {
     expect(shop.phoneE164).toBe('+905343641280');
   });
 
-  it('never exposes opening hours', () => {
-    expect(Object.keys(shop)).not.toContain('openingHours');
-    expect(Object.keys(shop)).not.toContain('hours');
+  // Walks the WHOLE object graph, not just top-level keys. The constraint is
+  // "no opening-hours field of any kind, anywhere" -- a shallow check for two
+  // literal spellings would miss shop.address.hours, `businessHours`,
+  // `schedule`, `workingHours`, or `availability`.
+  it('never exposes opening hours anywhere in the object graph', () => {
+    const keys: string[] = [];
+    const walk = (value: unknown) => {
+      if (value && typeof value === 'object') {
+        for (const [key, child] of Object.entries(value)) {
+          keys.push(key);
+          walk(child);
+        }
+      }
+    };
+    walk(shop);
+
+    const offenders = keys.filter((k) => /hour|schedule|open|availab/i.test(k));
+    expect(offenders).toEqual([]);
+  });
+
+  it('is frozen at runtime, not merely readonly in the type system', () => {
+    expect(Object.isFrozen(shop)).toBe(true);
+    expect(Object.isFrozen(shop.address)).toBe(true);
+    expect(Object.isFrozen(shop.social)).toBe(true);
   });
 });
 
