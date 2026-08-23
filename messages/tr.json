@@ -1,0 +1,24 @@
+{
+  "nav": {
+    "home": "Ana Sayfa",
+    "products": "Ürünler",
+    "about": "Hakkımızda",
+    "contact": "İletişim"
+  },
+  "common": {
+    "shopName": "OMA Oto Aksesuar",
+    "tagline": "Aracınız için tüm aksesuarlar tek adreste",
+    "language": "Dil"
+  },
+  "contact": {
+    "whatsapp": "WhatsApp",
+    "call": "Bizi Arayın",
+    "directions": "Google Haritalar'da Aç",
+    "hoursUnknown": "Çalışma saatlerimiz için bizimle iletişime geçin",
+    "address": "Adres"
+  },
+  "footer": {
+    "followUs": "Bizi Takip Edin",
+    "rights": "Tüm hakları saklıdır"
+  }
+}

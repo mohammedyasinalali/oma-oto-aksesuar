@@ -1,0 +1,24 @@
+{
+  "nav": {
+    "home": "Home",
+    "products": "Products",
+    "about": "About",
+    "contact": "Contact"
+  },
+  "common": {
+    "shopName": "OMA Oto Aksesuar",
+    "tagline": "Every accessory for your car in one place",
+    "language": "Language"
+  },
+  "contact": {
+    "whatsapp": "WhatsApp",
+    "call": "Call Us",
+    "directions": "Open in Google Maps",
+    "hoursUnknown": "Contact us to confirm our opening hours",
+    "address": "Address"
+  },
+  "footer": {
+    "followUs": "Follow Us",
+    "rights": "All rights reserved"
+  }
+}
