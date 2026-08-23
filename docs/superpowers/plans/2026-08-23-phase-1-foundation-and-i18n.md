@@ -339,7 +339,7 @@ git commit -m "feat: add brand color tokens and Arabic/Turkish-capable fonts"
 **Interfaces:**
 - Consumes: nothing
 - Produces:
-  - `shop` — frozen object with `name`, `phoneE164: string`, `phoneDisplay: string`, `address`, `social`
+  - `shop` — runtime-frozen object with `name`, `phoneE164: string`, `phoneDisplay: string`, `address`, `social`
   - `whatsappLink(message?: string): string`
   - `telLink(): string`
   - `mapsLink(): string`
@@ -387,9 +387,30 @@ describe('shop config', () => {
     expect(shop.phoneE164).toBe('+905343641280');
   });
 
-  it('never exposes opening hours', () => {
-    expect(Object.keys(shop)).not.toContain('openingHours');
-    expect(Object.keys(shop)).not.toContain('hours');
+  // Walks the WHOLE object graph, not just top-level keys. The constraint is
+  // "no opening-hours field of any kind, anywhere" -- a shallow check for two
+  // literal spellings would miss shop.address.hours, `businessHours`,
+  // `schedule`, `workingHours`, or `availability`.
+  it('never exposes opening hours anywhere in the object graph', () => {
+    const keys: string[] = [];
+    const walk = (value: unknown) => {
+      if (value && typeof value === 'object') {
+        for (const [key, child] of Object.entries(value)) {
+          keys.push(key);
+          walk(child);
+        }
+      }
+    };
+    walk(shop);
+
+    const offenders = keys.filter((k) => /hour|schedule|open|availab/i.test(k));
+    expect(offenders).toEqual([]);
+  });
+
+  it('is frozen at runtime, not merely readonly in the type system', () => {
+    expect(Object.isFrozen(shop)).toBe(true);
+    expect(Object.isFrozen(shop.address)).toBe(true);
+    expect(Object.isFrozen(shop.social)).toBe(true);
   });
 });
 
@@ -464,23 +485,27 @@ Expected: FAIL — `Failed to resolve import "./shop"` and `"./site-url"`.
 - [ ] **Step 4: Implement `src/config/shop.ts`**
 
 ```typescript
-export const shop = {
+// `as const` alone is a COMPILE-TIME guarantee only -- it vanishes at runtime,
+// so a .js consumer, an `as any` cast, or a JSON round-trip could still mutate
+// these facts silently. Object.freeze makes the guarantee real. Nested objects
+// need their own freeze; Object.freeze is shallow.
+export const shop = Object.freeze({
   name: 'OMA Oto Aksesuar',
   phoneE164: '+905343641280',
   phoneDisplay: '+90 534 364 12 80',
-  address: {
+  address: Object.freeze({
     street: 'Aydınlar Mah., 03073 Nolu Cad. No:17H',
     district: 'Şehitkamil',
     city: 'Gaziantep',
     country: 'TR',
     full: 'Aydınlar Mah., 03073 Nolu Cad. No:17H, Şehitkamil / Gaziantep',
-  },
-  social: {
+  }),
+  social: Object.freeze({
     facebook:
       'https://www.facebook.com/p/OMA-oto-aksesuar-لزينة-واكسسوار-السيارات-OMA-100063541012561/',
     tiktok: 'https://www.tiktok.com/@omaotoaksesuar',
-  },
-} as const;
+  }),
+} as const);
 
 /** wa.me requires digits only — a leading '+' produces a broken link. */
 export function whatsappLink(message?: string): string {
@@ -525,7 +550,7 @@ export function getSiteUrl(env: Env = process.env as Env): string {
 npm test
 ```
 
-Expected: PASS, 10 tests.
+Expected: PASS, 12 tests.
 
 - [ ] **Step 7: Create `.env.example`**
 
@@ -1115,6 +1140,17 @@ export function LanguageSwitcher() {
         { pathname, params },
         { locale: nextLocale },
       );
+      // IMPLEMENTER NOTE, read before you run the build:
+      // `@ts-expect-error` is a two-sided assertion. If this call does NOT
+      // produce a type error, TypeScript reports "Unused '@ts-expect-error'
+      // directive" and the build FAILS. Whether it errors depends on how
+      // next-intl types `params` against the pathname union in this exact
+      // setup, which cannot be predicted from the plan.
+      // So: first delete the directive line and run `npm run build`.
+      //   - Build passes  -> leave it deleted. Done.
+      //   - Build fails with a type error on this call -> put it back verbatim.
+      // Report which of the two happened. Never swap it for `@ts-ignore`
+      // (which hides real future errors) and never cast `params` to `any`.
     });
   }
 
