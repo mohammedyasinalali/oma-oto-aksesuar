@@ -26,7 +26,11 @@ export function LanguageSwitcher() {
   }
 
   return (
-    <div className="flex items-center gap-1" aria-label={t('language')}>
+    /* Must NOT be a bare <div>: a div's implicit ARIA role is `generic`, and
+       `generic` PROHIBITS name computation from aria-label -- several screen
+       readers would announce nothing at all. <nav> carries a real landmark
+       role that accepts an accessible name. */
+    <nav className="flex items-center gap-1" aria-label={t('language')}>
       {routing.locales.map((locale) => (
         <button
           key={locale}
@@ -36,13 +40,13 @@ export function LanguageSwitcher() {
           onClick={() => switchTo(locale)}
           className={
             locale === activeLocale
-              ? 'rounded-md bg-brand-red px-2.5 py-1 text-sm font-semibold text-white'
-              : 'rounded-md px-2.5 py-1 text-sm text-ink-muted hover:bg-surface-muted'
+              ? 'rounded-md bg-brand-red px-2.5 py-1 text-sm font-semibold text-white disabled:opacity-60'
+              : 'rounded-md px-2.5 py-1 text-sm text-ink-muted hover:bg-surface-muted disabled:opacity-60'
           }
         >
           {localeLabels[locale]}
         </button>
       ))}
-    </div>
+    </nav>
   );
 }

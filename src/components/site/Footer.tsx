@@ -10,7 +10,11 @@ export function Footer() {
       <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:grid-cols-3">
         <div>
           <h3 className="text-lg text-brand-red">{shop.name}</h3>
-          <p className="mt-2 text-sm text-white/70">{shop.address.full}</p>
+          {/* Latin address inside an RTL block: isolate so punctuation and
+              the house number cannot be reordered around the Arabic context. */}
+          <p className="mt-2 text-sm text-white/70">
+            <bdi dir="ltr">{shop.address.full}</bdi>
+          </p>
           <a
             href={mapsLink()}
             target="_blank"
@@ -31,7 +35,13 @@ export function Footer() {
             {t('whatsapp')}
           </a>
           <a href={telLink()} className="text-sm hover:underline">
-            {t('call')} — {shop.phoneDisplay}
+            {/* A phone number is an inherently left-to-right entity: `+90` must
+                appear at the visual LEFT in every locale. Inside the Arabic RTL
+                layout, an un-isolated number run lets the bidi algorithm reorder
+                the groups, rendering `+90 534 364 12 80` as `80 12 364 534 90+`.
+                <bdi> exists exactly for this -- it isolates the run so its
+                direction is pinned regardless of the surrounding text. */}
+            {t('call')} — <bdi dir="ltr">{shop.phoneDisplay}</bdi>
           </a>
           {/* Opening hours are unknown and must never be invented. */}
           <p className="text-sm text-white/60">{t('hoursUnknown')}</p>
@@ -51,7 +61,8 @@ export function Footer() {
       </div>
 
       <div className="border-t border-white/10 py-4 text-center text-xs text-white/50">
-        © {new Date().getFullYear()} {shop.name} — {tf('rights')}
+        <bdi dir="ltr">© {new Date().getFullYear()} {shop.name}</bdi> —{' '}
+        {tf('rights')}
       </div>
     </footer>
   );
