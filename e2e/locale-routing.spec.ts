@@ -1,8 +1,30 @@
 import { test, expect } from '@playwright/test';
 
-test('the root redirects to the Arabic default locale', async ({ page }) => {
+// The shop owner's decision: a first-time visitor is routed by their browser's
+// language, falling back to Arabic. Each case needs its own context so no
+// NEXT_LOCALE cookie carries over from a previous test.
+test('a first-time visitor with a Turkish browser lands on /tr', async ({ browser }) => {
+  const context = await browser.newContext({ locale: 'tr-TR' });
+  const page = await context.newPage();
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/tr$/);
+  await context.close();
+});
+
+test('a first-time visitor with an English browser lands on /en', async ({ browser }) => {
+  const context = await browser.newContext({ locale: 'en-US' });
+  const page = await context.newPage();
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/en$/);
+  await context.close();
+});
+
+test('a first-time visitor with an unsupported language falls back to Arabic', async ({ browser }) => {
+  const context = await browser.newContext({ locale: 'fr-FR' });
+  const page = await context.newPage();
   await page.goto('/');
   await expect(page).toHaveURL(/\/ar$/);
+  await context.close();
 });
 
 test('Arabic renders right-to-left', async ({ page }) => {
