@@ -10,10 +10,21 @@ const LOCALE_SEGMENT_DIR = fileURLToPath(
   new URL('../src/app/(public)/[locale]', import.meta.url),
 );
 
+// Matches a catch-all (or optional catch-all) segment directory, e.g.
+// `[...rest]` or `[[...rest]]`. Such a route matches arbitrary, unbounded
+// paths by design (see [locale]/[...rest]/page.tsx, which exists only to
+// call notFound() and render the localized 404), so it can never be
+// statically prerendered and is deliberately excluded from the count below
+// -- its dynamism is intentional, not a regression this guard should flag.
+const CATCH_ALL_SEGMENT = /^\[\.\.\..+\]$|^\[\[\.\.\..+\]\]$/;
+
 /** Recursively counts `page.tsx` files under the [locale] segment. */
 function countPageFiles(dir) {
   let count = 0;
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.isDirectory() && CATCH_ALL_SEGMENT.test(entry.name)) {
+      continue;
+    }
     const full = join(dir, entry.name);
     if (entry.isDirectory()) {
       count += countPageFiles(full);
@@ -32,9 +43,16 @@ function countPageFiles(dir) {
  * real `next build` to prove the guard's own failure modes.
  */
 export function evaluateBuildOutput(out, expectedStaticCount) {
-  const localeLines = out
-    .split('\n')
-    .filter((line) => /\/(ar|tr|en)\b/.test(line));
+  // Catch-all routes (e.g. `/[locale]/[...rest]`, which exists only to call
+  // notFound() and render the localized 404 -- see
+  // src/app/(public)/[locale]/[...rest]/page.tsx) match arbitrary, unbounded
+  // paths and so can never carry the static (●) marker. That dynamism is
+  // intentional, not a regression, so their route-table lines are excluded
+  // from every check below. countPageFiles() (and therefore
+  // expectedStaticCount) excludes the same routes on the filesystem side.
+  const routeLines = out.split('\n').filter((line) => !line.includes('[...'));
+
+  const localeLines = routeLines.filter((line) => /\/(ar|tr|en)\b/.test(line));
 
   // When every setRequestLocale caller along a route's render chain is missing
   // (not just one), Next does not print per-locale `ƒ /ar` lines at all -- it
@@ -42,9 +60,9 @@ export function evaluateBuildOutput(out, expectedStaticCount) {
   // `ƒ /[locale]` or `ƒ /[locale]/about`, which contains no "ar"/"tr"/"en"
   // substring. That line would silently slip past a check that only greps for
   // locale substrings, so it is matched separately here.
-  const collapsedDynamicLines = out
-    .split('\n')
-    .filter((line) => line.includes('[locale]') && line.includes('ƒ'));
+  const collapsedDynamicLines = routeLines.filter(
+    (line) => line.includes('[locale]') && line.includes('ƒ'),
+  );
 
   if (localeLines.length === 0 && collapsedDynamicLines.length === 0) {
     return {

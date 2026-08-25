@@ -24,5 +24,10 @@
   "meta": {
     "title": "OMA Oto Aksesuar — Car Accessories in Gaziantep",
     "description": "Car accessories, seat covers and interior and exterior trim for every vehicle, based in Şehitkamil, Gaziantep. Message us on WhatsApp or visit the shop."
+  },
+  "notFound": {
+    "title": "Page Not Found",
+    "message": "The page you're looking for doesn't exist or may have moved.",
+    "backHome": "Back to Home"
   }
 }
