@@ -389,7 +389,11 @@ Derived from the actual logo, not from a generic template.
    opaque white background with wide margins, so it would render as a white box
    on the black and red sections. The original file stays where it is,
    untouched. A copy goes to `public/brand/logo.jpg`, plus a trimmed
-   transparent PNG and a redrawn SVG for the header and favicon.
+   transparent PNG. The plan originally called for a redrawn SVG wordmark for
+   the header and favicon; on the shop owner's instruction (commit
+   `611327a`) the real logo is used instead — the trimmed transparent PNG in
+   the header (`src/components/brand/Logo.tsx`) and `src/app/icon.png` as the
+   favicon.
 
 ## 12. Testing
 

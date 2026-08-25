@@ -1588,7 +1588,10 @@ git commit -m "test: add Playwright smoke tests and a static-rendering guard"
 
 - `npm test`, `npm run verify:static`, and `npm run test:e2e` all pass.
 - No `/ar`, `/tr` or `/en` route is dynamic (ƒ) in the build route table.
-- `/ar`, `/tr`, `/en` render with correct `lang` and `dir`, and `/` redirects to `/ar`.
+- `/ar`, `/tr`, `/en` render with correct `lang` and `dir`, and `/` routes by
+  the visitor's browser language: a Turkish browser lands on `/tr`, an
+  English one on `/en`, anything else falls back to `/ar` (the shop owner's
+  decision, commit `59c7789`).
 - Localized slugs resolve (`/tr/urunler`, `/en/products`, `/ar/montajat`).
 - Switching language preserves the current page.
 - Turkish `ı ş ğ İ ü` render in Changa/Cairo, not a fallback face.
