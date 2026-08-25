@@ -1,0 +1,33 @@
+{
+  "nav": {
+    "home": "Ana Sayfa",
+    "products": "Ürünler",
+    "about": "Hakkımızda",
+    "contact": "İletişim"
+  },
+  "common": {
+    "shopName": "OMA Oto Aksesuar",
+    "tagline": "Aracınız için tüm aksesuarlar tek adreste",
+    "language": "Dil"
+  },
+  "contact": {
+    "whatsapp": "WhatsApp",
+    "call": "Bizi Arayın",
+    "directions": "Google Haritalar'da Aç",
+    "hoursUnknown": "Çalışma saatlerimiz için bizimle iletişime geçin",
+    "address": "Adres"
+  },
+  "footer": {
+    "followUs": "Bizi Takip Edin",
+    "rights": "Tüm hakları saklıdır"
+  },
+  "meta": {
+    "title": "OMA Oto Aksesuar — Gaziantep Oto Aksesuar Mağazası",
+    "description": "Gaziantep Şehitkamil'de her araca uygun oto aksesuarı, koltuk kılıfı ve iç-dış donanım. WhatsApp'tan yazın veya mağazamıza uğrayın."
+  },
+  "notFound": {
+    "title": "Sayfa Bulunamadı",
+    "message": "Aradığınız sayfa mevcut değil veya taşınmış olabilir.",
+    "backHome": "Ana Sayfaya Dön"
+  }
+}

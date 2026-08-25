@@ -1,0 +1,37 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand-red: #EA1B25;
+  --color-brand-red-dark: #C1141C;
+  --color-brand-black: #000000;
+  --color-brand-white: #FFFFFF;
+
+  --color-surface: #FFFFFF;
+  --color-surface-muted: #F4F4F5;
+  --color-border-subtle: #E4E4E7;
+  --color-ink: #18181B;
+  --color-ink-muted: #52525B;
+
+  /* These must match the `variable:` names in src/lib/fonts.ts exactly. */
+  --font-heading: var(--font-heading-face), system-ui, sans-serif;
+  --font-body: var(--font-body-face), system-ui, sans-serif;
+}
+
+/* These MUST be wrapped in `@layer base`. `@import "tailwindcss"` declares
+   `@layer theme, base, components, utilities`. Custom CSS written after it
+   without a layer is UNLAYERED, and unlayered declarations outrank every
+   layered one regardless of specificity -- so an unlayered `h1 { font-weight:
+   700 }` silently beats a `font-normal` utility class on that element, with no
+   error. Verified by compiling both forms through @tailwindcss/postcss. */
+@layer base {
+  body {
+    background-color: var(--color-surface);
+    color: var(--color-ink);
+    font-family: var(--font-body);
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-heading);
+    font-weight: 700;
+  }
+}

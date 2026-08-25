@@ -54,7 +54,7 @@ This plan is Phase 1 of 4. Later phases get their own plans, written after this 
 | `src/components/site/Header.tsx` | Logo, nav, language switcher |
 | `src/components/site/LanguageSwitcher.tsx` | Client component preserving the current route |
 | `src/components/site/Footer.tsx` | Address, contact links, social |
-| `src/components/brand/Wordmark.tsx` | Inline SVG OMA wordmark for the header |
+| `src/components/brand/Logo.tsx` | The shop's real logo (public/brand/logo.png) via next/image |
 | `src/app/globals.css` | Tailwind v4 `@theme` brand tokens |
 | `public/brand/` | `logo.jpg`, `logo.png` (transparent), `favicon.ico` |
 
@@ -339,7 +339,7 @@ git commit -m "feat: add brand color tokens and Arabic/Turkish-capable fonts"
 **Interfaces:**
 - Consumes: nothing
 - Produces:
-  - `shop` — frozen object with `name`, `phoneE164: string`, `phoneDisplay: string`, `address`, `social`
+  - `shop` — runtime-frozen object with `name`, `phoneE164: string`, `phoneDisplay: string`, `address`, `social`
   - `whatsappLink(message?: string): string`
   - `telLink(): string`
   - `mapsLink(): string`
@@ -387,9 +387,30 @@ describe('shop config', () => {
     expect(shop.phoneE164).toBe('+905343641280');
   });
 
-  it('never exposes opening hours', () => {
-    expect(Object.keys(shop)).not.toContain('openingHours');
-    expect(Object.keys(shop)).not.toContain('hours');
+  // Walks the WHOLE object graph, not just top-level keys. The constraint is
+  // "no opening-hours field of any kind, anywhere" -- a shallow check for two
+  // literal spellings would miss shop.address.hours, `businessHours`,
+  // `schedule`, `workingHours`, or `availability`.
+  it('never exposes opening hours anywhere in the object graph', () => {
+    const keys: string[] = [];
+    const walk = (value: unknown) => {
+      if (value && typeof value === 'object') {
+        for (const [key, child] of Object.entries(value)) {
+          keys.push(key);
+          walk(child);
+        }
+      }
+    };
+    walk(shop);
+
+    const offenders = keys.filter((k) => /hour|schedule|open|availab/i.test(k));
+    expect(offenders).toEqual([]);
+  });
+
+  it('is frozen at runtime, not merely readonly in the type system', () => {
+    expect(Object.isFrozen(shop)).toBe(true);
+    expect(Object.isFrozen(shop.address)).toBe(true);
+    expect(Object.isFrozen(shop.social)).toBe(true);
   });
 });
 
@@ -464,23 +485,27 @@ Expected: FAIL — `Failed to resolve import "./shop"` and `"./site-url"`.
 - [ ] **Step 4: Implement `src/config/shop.ts`**
 
 ```typescript
-export const shop = {
+// `as const` alone is a COMPILE-TIME guarantee only -- it vanishes at runtime,
+// so a .js consumer, an `as any` cast, or a JSON round-trip could still mutate
+// these facts silently. Object.freeze makes the guarantee real. Nested objects
+// need their own freeze; Object.freeze is shallow.
+export const shop = Object.freeze({
   name: 'OMA Oto Aksesuar',
   phoneE164: '+905343641280',
   phoneDisplay: '+90 534 364 12 80',
-  address: {
+  address: Object.freeze({
     street: 'Aydınlar Mah., 03073 Nolu Cad. No:17H',
     district: 'Şehitkamil',
     city: 'Gaziantep',
     country: 'TR',
     full: 'Aydınlar Mah., 03073 Nolu Cad. No:17H, Şehitkamil / Gaziantep',
-  },
-  social: {
+  }),
+  social: Object.freeze({
     facebook:
       'https://www.facebook.com/p/OMA-oto-aksesuar-لزينة-واكسسوار-السيارات-OMA-100063541012561/',
     tiktok: 'https://www.tiktok.com/@omaotoaksesuar',
-  },
-} as const;
+  }),
+} as const);
 
 /** wa.me requires digits only — a leading '+' produces a broken link. */
 export function whatsappLink(message?: string): string {
@@ -525,7 +550,7 @@ export function getSiteUrl(env: Env = process.env as Env): string {
 npm test
 ```
 
-Expected: PASS, 10 tests.
+Expected: PASS, 12 tests.
 
 - [ ] **Step 7: Create `.env.example`**
 
@@ -1023,7 +1048,7 @@ git commit -m "feat: add locale layouts with RTL support and separate dashboard 
 ### Task 7: Header, language switcher, and footer
 
 **Files:**
-- Create: `src/components/brand/Wordmark.tsx`
+- Create: `src/components/brand/Logo.tsx`
 - Create: `src/components/site/Header.tsx`
 - Create: `src/components/site/LanguageSwitcher.tsx`
 - Create: `src/components/site/Footer.tsx`
@@ -1031,58 +1056,42 @@ git commit -m "feat: add locale layouts with RTL support and separate dashboard 
 
 **Interfaces:**
 - Consumes: `Link`, `usePathname`, `useRouter` from `@/i18n/navigation`; `routing`, `localeLabels` from `@/i18n/routing`; `shop`, `whatsappLink`, `telLink`, `mapsLink` from `@/config/shop`
-- Produces: `<Header />`, `<Footer />`, `<Wordmark />`
+- Produces: `<Header />`, `<Footer />`, `<Logo />`
 
-- [ ] **Step 1: Create the SVG wordmark**
+- [ ] **Step 1: Use the shop's real logo**
 
-An inline SVG evoking the logo's identity — heavy rounded red letterforms with a black outline under the racing swoosh — that stays crisp at any size and inherits the page's fonts. The raster `public/brand/logo.png` remains available for social/Open Graph images where a bitmap is required.
+The shop owner has a real logo and it is already prepared: `public/brand/logo.png`
+is the trimmed, transparent-background PNG produced in Task 2 (623x236, ~39KB).
+Use it. Do NOT hand-draw an SVG approximation -- a redrawn wordmark will never
+match the real bubble lettering and reads as a cheap imitation of the shop's own
+brand.
 
-`src/components/brand/Wordmark.tsx`:
+`src/components/brand/Logo.tsx`:
 
 ```tsx
-export function Wordmark({ className }: { className?: string }) {
+import Image from 'next/image';
+import { shop } from '@/config/shop';
+
+// The real logo, not a redrawn approximation. Explicit width/height keep the
+// intrinsic 623x236 aspect ratio so the header never shifts while it loads.
+// `priority` because it is above the fold on every page.
+// An <img alt> gives a reliable accessible name -- more dependable across
+// assistive tech than aria-label on an inline SVG.
+export function Logo({ className }: { className?: string }) {
   return (
-    <svg
-      viewBox="0 0 200 72"
-      role="img"
-      aria-label="OMA Oto Aksesuar"
+    <Image
+      src="/brand/logo.png"
+      alt={shop.name}
+      width={623}
+      height={236}
+      priority
       className={className}
-    >
-      {/* racing swoosh arc above the letters */}
-      <path
-        d="M14 40 C 40 8, 160 8, 186 40"
-        fill="none"
-        stroke="#000000"
-        strokeWidth="13"
-        strokeLinecap="round"
-      />
-      <path
-        d="M14 40 C 40 8, 160 8, 186 40"
-        fill="none"
-        stroke="#EA1B25"
-        strokeWidth="7"
-        strokeLinecap="round"
-      />
-      {/* bubble wordmark */}
-      <text
-        x="100"
-        y="66"
-        textAnchor="middle"
-        fontFamily="var(--font-heading)"
-        fontSize="46"
-        fontWeight="700"
-        fill="#EA1B25"
-        stroke="#000000"
-        strokeWidth="5"
-        paintOrder="stroke"
-        letterSpacing="1"
-      >
-        OMA
-      </text>
-    </svg>
+    />
   );
 }
 ```
+
+Delete `src/components/brand/Wordmark.tsx` if it exists.
 
 - [ ] **Step 2: Create the language switcher**
 
@@ -1115,11 +1124,26 @@ export function LanguageSwitcher() {
         { pathname, params },
         { locale: nextLocale },
       );
+      // IMPLEMENTER NOTE, read before you run the build:
+      // `@ts-expect-error` is a two-sided assertion. If this call does NOT
+      // produce a type error, TypeScript reports "Unused '@ts-expect-error'
+      // directive" and the build FAILS. Whether it errors depends on how
+      // next-intl types `params` against the pathname union in this exact
+      // setup, which cannot be predicted from the plan.
+      // So: first delete the directive line and run `npm run build`.
+      //   - Build passes  -> leave it deleted. Done.
+      //   - Build fails with a type error on this call -> put it back verbatim.
+      // Report which of the two happened. Never swap it for `@ts-ignore`
+      // (which hides real future errors) and never cast `params` to `any`.
     });
   }
 
   return (
-    <div className="flex items-center gap-1" aria-label={t('language')}>
+    {/* Must NOT be a bare <div>: a div's implicit ARIA role is `generic`, and
+        `generic` PROHIBITS name computation from aria-label -- several screen
+        readers would announce nothing at all. <nav> carries a real landmark
+        role that accepts an accessible name. */}
+    <nav className="flex items-center gap-1" aria-label={t('language')}>
       {routing.locales.map((locale) => (
         <button
           key={locale}
@@ -1129,14 +1153,14 @@ export function LanguageSwitcher() {
           onClick={() => switchTo(locale)}
           className={
             locale === activeLocale
-              ? 'rounded-md bg-brand-red px-2.5 py-1 text-sm font-semibold text-white'
-              : 'rounded-md px-2.5 py-1 text-sm text-ink-muted hover:bg-surface-muted'
+              ? 'rounded-md bg-brand-red px-2.5 py-1 text-sm font-semibold text-white disabled:opacity-60'
+              : 'rounded-md px-2.5 py-1 text-sm text-ink-muted hover:bg-surface-muted disabled:opacity-60'
           }
         >
           {localeLabels[locale]}
         </button>
       ))}
-    </div>
+    </nav>
   );
 }
 ```
@@ -1148,7 +1172,7 @@ export function LanguageSwitcher() {
 ```tsx
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
-import { Wordmark } from '@/components/brand/Wordmark';
+import { Logo } from '@/components/brand/Logo';
 import { LanguageSwitcher } from './LanguageSwitcher';
 
 export function Header() {
@@ -1158,7 +1182,7 @@ export function Header() {
     <header className="sticky top-0 z-40 border-b border-border-subtle bg-white/95 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center gap-6 px-4 py-3">
         <Link href="/" className="shrink-0">
-          <Wordmark className="h-10 w-auto" />
+          <Logo className="h-10 w-auto" />
         </Link>
 
         <nav className="flex items-center gap-4 text-sm font-semibold">
@@ -1196,7 +1220,11 @@ export function Footer() {
       <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:grid-cols-3">
         <div>
           <h3 className="text-lg text-brand-red">{shop.name}</h3>
-          <p className="mt-2 text-sm text-white/70">{shop.address.full}</p>
+          {/* Latin address inside an RTL block: isolate so punctuation and
+              the house number cannot be reordered around the Arabic context. */}
+          <p className="mt-2 text-sm text-white/70">
+            <bdi dir="ltr">{shop.address.full}</bdi>
+          </p>
           <a
             href={mapsLink()}
             target="_blank"
@@ -1217,7 +1245,13 @@ export function Footer() {
             {t('whatsapp')}
           </a>
           <a href={telLink()} className="text-sm hover:underline">
-            {t('call')} — {shop.phoneDisplay}
+            {/* A phone number is an inherently left-to-right entity: `+90` must
+                appear at the visual LEFT in every locale. Inside the Arabic RTL
+                layout, an un-isolated number run lets the bidi algorithm reorder
+                the groups, rendering `+90 534 364 12 80` as `80 12 364 534 90+`.
+                <bdi> exists exactly for this -- it isolates the run so its
+                direction is pinned regardless of the surrounding text. */}
+            {t('call')} — <bdi dir="ltr">{shop.phoneDisplay}</bdi>
           </a>
           {/* Opening hours are unknown and must never be invented. */}
           <p className="text-sm text-white/60">{t('hoursUnknown')}</p>
@@ -1237,7 +1271,8 @@ export function Footer() {
       </div>
 
       <div className="border-t border-white/10 py-4 text-center text-xs text-white/50">
-        © {new Date().getFullYear()} {shop.name} — {tf('rights')}
+        <bdi dir="ltr">© {new Date().getFullYear()} {shop.name}</bdi> —{' '}
+        {tf('rights')}
       </div>
     </footer>
   );
@@ -1381,6 +1416,29 @@ test('the site never states opening hours', async ({ page }) => {
   }
 });
 
+// The header logo is an inline SVG carrying role="img" + aria-label. That is
+// spec-correct, but SVG accessible names are historically the least reliably
+// exposed kind, and this is the site's "go home" control. Assert it rather
+// than assume it.
+test('the header logo link exposes an accessible name', async ({ page }) => {
+  await page.goto('/ar');
+  await expect(
+    page.getByRole('link', { name: 'OMA Oto Aksesuar' }).first(),
+  ).toBeVisible();
+});
+
+test('the phone number is bidi-isolated so it reads left-to-right in Arabic', async ({ page }) => {
+  await page.goto('/ar');
+  const bdi = page.locator('a[href^="tel:"] bdi');
+  await expect(bdi).toHaveAttribute('dir', 'ltr');
+  await expect(bdi).toHaveText('+90 534 364 12 80');
+});
+
+test('the language switcher is a labelled landmark', async ({ page }) => {
+  await page.goto('/ar');
+  await expect(page.getByRole('navigation', { name: 'اللغة' })).toBeVisible();
+});
+
 test('the dashboard is not locale-prefixed and is noindex', async ({ page }) => {
   const response = await page.goto('/dashboard');
   expect(response?.url()).toContain('/dashboard');
@@ -1447,29 +1505,93 @@ Note: the folder names are the *internal* paths. next-intl rewrites the localize
 npm run test:e2e
 ```
 
-Expected: 8 passed.
+Expected: 11 passed.
 
-- [ ] **Step 6: Run the full check**
+- [ ] **Step 6: Add a guard that locale routes stay statically prerendered**
 
-```bash
-npm test && npm run build && npm run test:e2e
+next-intl silently degrades a route to dynamic rendering if a page in the
+`[locale]` segment calls a next-intl API without first calling
+`setRequestLocale(locale)`. There is no build error, no failing test, and no
+runtime error — the only symptom is a `ƒ` instead of `●` in the `next build`
+route table. SEO is this project's top priority and every later phase adds more
+pages, so this needs a machine check rather than a human remembering to squint
+at the table.
+
+Create `scripts/check-static-locales.mjs`:
+
+```javascript
+// Fails if any /[locale] route lost static prerendering.
+// Run AFTER `next build` -- it parses that build's own route table.
+import { execSync } from 'node:child_process';
+
+const out = execSync('npx next build', { encoding: 'utf8' });
+
+const localeLines = out
+  .split('\n')
+  .filter((line) => /\/(ar|tr|en)\b/.test(line));
+
+if (localeLines.length === 0) {
+  console.error('FAIL: no /ar, /tr or /en routes found in the build output.');
+  console.error(out);
+  process.exit(1);
+}
+
+const dynamic = localeLines.filter((line) => line.includes('ƒ'));
+
+if (dynamic.length > 0) {
+  console.error(
+    'FAIL: these locale routes are dynamic (ƒ) but must be static (●).\n' +
+      'A page in the [locale] segment is probably missing setRequestLocale(locale).\n',
+  );
+  for (const line of dynamic) console.error('  ' + line.trim());
+  process.exit(1);
+}
+
+console.log(`OK: ${localeLines.length} locale routes are statically prerendered.`);
+for (const line of localeLines) console.log('  ' + line.trim());
 ```
 
-Expected: unit tests pass, build succeeds, e2e passes.
+Add to `package.json` scripts:
 
-- [ ] **Step 7: Commit**
+```json
+    "verify:static": "node scripts/check-static-locales.mjs"
+```
+
+- [ ] **Step 7: Prove the guard actually fails when it should**
+
+A guard nobody has watched fail is a guard nobody has tested. Temporarily delete
+the `setRequestLocale(locale)` call from
+`src/app/(public)/[locale]/(site)/page.tsx`, run `npm run verify:static`, and
+confirm it **exits non-zero** and names the dynamic route. Then restore the call
+and confirm it passes. Paste both outputs.
+
+- [ ] **Step 8: Run the full check**
+
+```bash
+npm test && npm run verify:static && npm run test:e2e
+```
+
+Expected: unit tests pass, every locale route reports static, e2e passes.
+(`verify:static` runs `next build` itself, so a separate `npm run build` is
+redundant here.)
+
+- [ ] **Step 9: Commit**
 
 ```bash
 git add -A
-git commit -m "test: add Playwright smoke tests for locale routing and RTL"
+git commit -m "test: add Playwright smoke tests and a static-rendering guard"
 ```
 
 ---
 
 ## Phase 1 Done When
 
-- `npm test`, `npm run build`, and `npm run test:e2e` all pass.
-- `/ar`, `/tr`, `/en` render with correct `lang` and `dir`, and `/` redirects to `/ar`.
+- `npm test`, `npm run verify:static`, and `npm run test:e2e` all pass.
+- No `/ar`, `/tr` or `/en` route is dynamic (ƒ) in the build route table.
+- `/ar`, `/tr`, `/en` render with correct `lang` and `dir`, and `/` routes by
+  the visitor's browser language: a Turkish browser lands on `/tr`, an
+  English one on `/en`, anything else falls back to `/ar` (the shop owner's
+  decision, commit `59c7789`).
 - Localized slugs resolve (`/tr/urunler`, `/en/products`, `/ar/montajat`).
 - Switching language preserves the current page.
 - Turkish `ı ş ğ İ ü` render in Changa/Cairo, not a fallback face.
